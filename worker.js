@@ -1,8 +1,9 @@
 export default {
   async fetch(request, env) {
+    // 1. Basic CORS handling
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
     };
 
@@ -10,43 +11,51 @@ export default {
       return new Response(null, { headers: corsHeaders });
     }
 
-    if (request.method !== "POST") {
-      return new Response("Only POST requests are allowed.", { status: 405, headers: corsHeaders });
+    const url = new URL(request.url);
+
+    // 2. MOCK THE OLLAMA TAGS ENDPOINT
+    // This allows your UI to connect and populate the model dropdown
+    if (url.pathname === '/api/tags' && request.method === 'GET') {
+      return new Response(JSON.stringify({
+        models: [
+          { name: "@cf/meta/llama-3-8b-instruct" } // You can add more Cloudflare models here later
+        ]
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    try {
-      const body = await request.json();
-      
-      // Ollama usually sends the text in 'prompt' (for /api/generate) 
-      // or inside a 'messages' array (for /api/chat). This handles both.
-      const userText = body.prompt || (body.messages && body.messages[body.messages.length - 1].content);
+    // 3. HANDLE THE CHAT ENDPOINT
+    if (url.pathname === '/api/chat' && request.method === 'POST') {
+      try {
+        const body = await request.json();
+        
+        // Pass the entire chat history (body.messages) to Cloudflare AI
+        const aiResponse = await env.AI.run(body.model || '@cf/meta/llama-3-8b-instruct', {
+          messages: body.messages
+        });
 
-      if (!userText) {
-        return new Response("Missing prompt data.", { status: 400, headers: corsHeaders });
+        // 4. FORMAT EXACTLY LIKE OLLAMA
+        // The "\n" at the very end is CRITICAL because your frontend uses chunk.split('\n')
+        const ollamaFormat = JSON.stringify({
+          model: body.model,
+          message: {
+            role: "assistant",
+            content: aiResponse.response
+          },
+          done: true
+        }) + "\n";
+
+        return new Response(ollamaFormat, {
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+
+      } catch (error) {
+        return new Response(JSON.stringify({ error: error.message }), { 
+          status: 500, headers: corsHeaders 
+        });
       }
-
-      // Run the Cloudflare AI model
-      const aiResponse = await env.AI.run('@cf/meta/llama-3-8b-instruct', {
-        messages: [{ role: "user", content: userText }]
-      });
-
-      // Format the response EXACTLY like Ollama does so your system doesn't break
-      const ollamaStyleResponse = {
-        model: "cloudflare-llama-3",
-        created_at: new Date().toISOString(),
-        response: aiResponse.response,
-        done: true
-      };
-
-      return new Response(JSON.stringify(ollamaStyleResponse), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" }
-      });
-
-    } catch (error) {
-      return new Response(JSON.stringify({ error: error.message }), { 
-        status: 500, 
-        headers: { ...corsHeaders, "Content-Type": "application/json" } 
-      });
     }
+
+    // Catch-all for wrong endpoints
+    return new Response("Not Found", { status: 404, headers: corsHeaders });
   }
 };
