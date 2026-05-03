@@ -29,7 +29,7 @@ export default {
         const body = await request.json();
         
         // Pass the entire chat history (body.messages) to Cloudflare AI
-        const aiResponse = await env.AI.run(body.model || '@cf/meta/llama-3-8b-instruct', {
+        const aiResponse = await env.AI.run(body.model || '@cf/meta/llama-2-7b-chat-int8', {
           messages: body.messages
         });
 
