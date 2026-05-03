@@ -1,4 +1,4 @@
-name = "my-ai-api"
+name = "ai-api"
 main = "worker.js"
 compatibility_date = "2024-05-03"
 
