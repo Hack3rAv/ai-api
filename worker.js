@@ -1,13 +1,11 @@
 export default {
   async fetch(request, env) {
-    // Basic CORS so you can hit this from any of your web apps
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
     };
 
-    // Handle preflight requests
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: corsHeaders });
     }
@@ -19,16 +17,28 @@ export default {
     try {
       const body = await request.json();
       
-      if (!body.prompt) {
-        return new Response("Missing 'prompt' in JSON body.", { status: 400, headers: corsHeaders });
+      // Ollama usually sends the text in 'prompt' (for /api/generate) 
+      // or inside a 'messages' array (for /api/chat). This handles both.
+      const userText = body.prompt || (body.messages && body.messages[body.messages.length - 1].content);
+
+      if (!userText) {
+        return new Response("Missing prompt data.", { status: 400, headers: corsHeaders });
       }
 
       // Run the Cloudflare AI model
       const aiResponse = await env.AI.run('@cf/meta/llama-3-8b-instruct', {
-        messages: [{ role: "user", content: body.prompt }]
+        messages: [{ role: "user", content: userText }]
       });
 
-      return new Response(JSON.stringify(aiResponse), {
+      // Format the response EXACTLY like Ollama does so your system doesn't break
+      const ollamaStyleResponse = {
+        model: "cloudflare-llama-3",
+        created_at: new Date().toISOString(),
+        response: aiResponse.response,
+        done: true
+      };
+
+      return new Response(JSON.stringify(ollamaStyleResponse), {
         headers: { ...corsHeaders, "Content-Type": "application/json" }
       });
 
