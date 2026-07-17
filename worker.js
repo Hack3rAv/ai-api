@@ -74,7 +74,8 @@ export default {
         const requestedModel = body.model || AVAILABLE_MODELS[0];
 
         const aiResponse = await env.AI.run(requestedModel, {
-          messages: body.messages
+          messages: body.messages,
+          max_tokens: 2048
         });
 
         const ollamaFormat = JSON.stringify({
