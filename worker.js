@@ -3,7 +3,8 @@ const AVAILABLE_MODELS = [
   "@cf/meta/llama-3-8b-instruct",       // Fast, great all-rounder
   "@cf/mistral/mistral-7b-instruct-v0.1", // Great for coding/logic
   "@cf/google/gemma-7b-it",             // Google's open weights model
-  "@cf/qwen/qwen1.5-7b-chat-awq"        // Great for multilingual tasks
+  "@cf/qwen/qwen1.5-7b-chat-awq",    // Great for multilingual tasks
+  "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b"
 ];
 
 const HTML_CONTENT = `
